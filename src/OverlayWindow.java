@@ -11,6 +11,8 @@ public class OverlayWindow extends Application {
         Scene scene = new Scene(new StackPane(label), 320, 140);
         stage.setTitle("System Overlay");
         stage.setScene(scene);
+	stage.setAlwaysOnTop(true);
+	stage.setOpacity(0.85);
         stage.show();
     }
 
