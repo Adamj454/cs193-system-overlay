@@ -1,6 +1,7 @@
 import java.util.Locale;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
@@ -8,6 +9,10 @@ import javafx.application.Platform;
 import javafx.event.EventHandler;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
@@ -17,6 +22,10 @@ import oshi.hardware.GlobalMemory;
 import oshi.hardware.HardwareAbstractionLayer;
 
 public class OverlayWindow extends Application {
+    private static final double VISIBLE_OPACITY = 0.85;
+    private static final double HIDDEN_OPACITY = 0.0;
+
+    private Label label;
     private ScheduledExecutorService scheduler;
     private AnimationTimer frameTimer;
     private long[] prevTicks;
@@ -26,10 +35,11 @@ public class OverlayWindow extends Application {
     private double currentCpuPercent;
     private double currentUsedGib;
     private double currentTotalGib;
+    private boolean hiddenByShortcut = false;
 
     @Override
     public void start(Stage stage) {
-        Label label = new Label("Initializing telemetry...");
+        label = new Label("Initializing telemetry...");
         Scene scene = new Scene(new StackPane(label), 360, 160);
 
         SystemInfo systemInfo = new SystemInfo();
@@ -53,7 +63,15 @@ public class OverlayWindow extends Application {
         };
         frameTimer.start();
 
-        scheduler = Executors.newSingleThreadScheduledExecutor();
+        scheduler = Executors.newSingleThreadScheduledExecutor(new ThreadFactory() {
+            @Override
+            public Thread newThread(Runnable runnable) {
+                Thread thread = new Thread(runnable, "telemetry-poller");
+                thread.setDaemon(true);
+                return thread;
+            }
+        });
+
         scheduler.scheduleAtFixedRate(new Runnable() {
             @Override
             public void run() {
@@ -68,23 +86,49 @@ public class OverlayWindow extends Application {
             }
         }, 0L, 1L, TimeUnit.SECONDS);
 
+        final KeyCombination toggleShortcut = new KeyCodeCombination(
+                KeyCode.O,
+                KeyCombination.CONTROL_DOWN,
+                KeyCombination.SHIFT_DOWN);
+
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, new EventHandler<KeyEvent>() {
+            @Override
+            public void handle(KeyEvent event) {
+                if (toggleShortcut.match(event)) {
+                    toggleOverlayOpacity(stage);
+                    event.consume();
+                }
+            }
+        });
+
         stage.setOnCloseRequest(new EventHandler<WindowEvent>() {
             @Override
             public void handle(WindowEvent event) {
                 stopBackgroundTasks();
+                Platform.exit();
             }
         });
 
         stage.setTitle("System Overlay");
         stage.setScene(scene);
         stage.setAlwaysOnTop(true);
-        stage.setOpacity(0.85);
+        stage.setOpacity(VISIBLE_OPACITY);
         stage.show();
     }
 
     @Override
     public void stop() {
         stopBackgroundTasks();
+    }
+
+    private void toggleOverlayOpacity(Stage stage) {
+        if (hiddenByShortcut) {
+            hiddenByShortcut = false;
+            stage.setOpacity(VISIBLE_OPACITY);
+        } else {
+            hiddenByShortcut = true;
+            stage.setOpacity(HIDDEN_OPACITY);
+        }
     }
 
     private void stopBackgroundTasks() {
