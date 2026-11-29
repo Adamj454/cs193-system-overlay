@@ -7,6 +7,7 @@ import javafx.animation.AnimationTimer;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.event.EventHandler;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
@@ -14,7 +15,10 @@ import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
+import javafx.scene.paint.Color;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 import javafx.stage.WindowEvent;
 import oshi.SystemInfo;
 import oshi.hardware.CentralProcessor;
@@ -24,6 +28,9 @@ import oshi.hardware.HardwareAbstractionLayer;
 public class OverlayWindow extends Application {
     private static final double VISIBLE_OPACITY = 0.85;
     private static final double HIDDEN_OPACITY = 0.0;
+    private static final double WINDOW_WIDTH = 290.0;
+    private static final double WINDOW_HEIGHT = 112.0;
+    private static final double EDGE_MARGIN = 20.0;
 
     private Label label;
     private ScheduledExecutorService scheduler;
@@ -40,7 +47,21 @@ public class OverlayWindow extends Application {
     @Override
     public void start(Stage stage) {
         label = new Label("Initializing telemetry...");
-        Scene scene = new Scene(new StackPane(label), 360, 160);
+        label.setStyle(
+                "-fx-text-fill: #f0f2f5;"
+                        + "-fx-font-size: 19px;"
+                        + "-fx-font-weight: bold;"
+                        + "-fx-font-family: monospace;"
+                        + "-fx-line-spacing: 2px;");
+
+        StackPane root = new StackPane(label);
+        root.setStyle(
+                "-fx-background-color: rgba(28, 30, 36, 0.85);"
+                        + "-fx-background-radius: 8;"
+                        + "-fx-padding: 10;");
+
+        Scene scene = new Scene(root, WINDOW_WIDTH, WINDOW_HEIGHT, Color.TRANSPARENT);
+        scene.setFill(Color.TRANSPARENT);
 
         SystemInfo systemInfo = new SystemInfo();
         HardwareAbstractionLayer hardware = systemInfo.getHardware();
@@ -109,8 +130,15 @@ public class OverlayWindow extends Application {
             }
         });
 
+        Rectangle2D bounds = Screen.getPrimary().getVisualBounds();
+        double topRightX = bounds.getMaxX() - WINDOW_WIDTH - EDGE_MARGIN;
+        double topRightY = bounds.getMinY() + EDGE_MARGIN;
+
+        stage.initStyle(StageStyle.TRANSPARENT);
         stage.setTitle("System Overlay");
         stage.setScene(scene);
+        stage.setX(topRightX);
+        stage.setY(topRightY);
         stage.setAlwaysOnTop(true);
         stage.setOpacity(VISIBLE_OPACITY);
         stage.show();
