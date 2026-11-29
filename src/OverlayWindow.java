@@ -26,8 +26,11 @@ import oshi.hardware.GlobalMemory;
 import oshi.hardware.HardwareAbstractionLayer;
 
 public class OverlayWindow extends Application {
-    private static final double VISIBLE_OPACITY = 0.85;
+    // Opacity values for quick visibility toggling while keeping the Stage alive.
+    private static final double VISIBLE_OPACITY = 0.65;
     private static final double HIDDEN_OPACITY = 0.0;
+
+    // Compact HUD dimensions and top-right margin so text fills the box cleanly.
     private static final double WINDOW_WIDTH = 290.0;
     private static final double WINDOW_HEIGHT = 112.0;
     private static final double EDGE_MARGIN = 20.0;
@@ -54,12 +57,14 @@ public class OverlayWindow extends Application {
                         + "-fx-font-family: monospace;"
                         + "-fx-line-spacing: 2px;");
 
+        // Dark HUD card container with rounded corners and tight padding.
         StackPane root = new StackPane(label);
         root.setStyle(
                 "-fx-background-color: rgba(28, 30, 36, 0.85);"
                         + "-fx-background-radius: 8;"
                         + "-fx-padding: 10;");
 
+        // Transparent Scene/Stage removes the default white window background.
         Scene scene = new Scene(root, WINDOW_WIDTH, WINDOW_HEIGHT, Color.TRANSPARENT);
         scene.setFill(Color.TRANSPARENT);
 
@@ -67,8 +72,10 @@ public class OverlayWindow extends Application {
         HardwareAbstractionLayer hardware = systemInfo.getHardware();
         CentralProcessor processor = hardware.getProcessor();
         GlobalMemory memory = hardware.getMemory();
+        // Capture initial CPU ticks so subsequent polls compute delta CPU usage.
         prevTicks = processor.getSystemCpuLoadTicks();
 
+        // Measure overlay render frame rate over 1-second windows via AnimationTimer.
         lastFpsCheckNanos = System.nanoTime();
         frameTimer = new AnimationTimer() {
             @Override
@@ -84,6 +91,7 @@ public class OverlayWindow extends Application {
         };
         frameTimer.start();
 
+        // Use a daemon thread so background polling never blocks JVM shutdown.
         scheduler = Executors.newSingleThreadScheduledExecutor(new ThreadFactory() {
             @Override
             public Thread newThread(Runnable runnable) {
@@ -93,6 +101,7 @@ public class OverlayWindow extends Application {
             }
         });
 
+        // Poll hardware metrics every second and push formatted text to the UI thread.
         scheduler.scheduleAtFixedRate(new Runnable() {
             @Override
             public void run() {
@@ -107,6 +116,7 @@ public class OverlayWindow extends Application {
             }
         }, 0L, 1L, TimeUnit.SECONDS);
 
+        // Toggle visibility with Ctrl+Shift+O while the overlay window has focus.
         final KeyCombination toggleShortcut = new KeyCodeCombination(
                 KeyCode.O,
                 KeyCombination.CONTROL_DOWN,
@@ -130,6 +140,7 @@ public class OverlayWindow extends Application {
             }
         });
 
+        // Position near the top-right corner of the primary visual screen bounds.
         Rectangle2D bounds = Screen.getPrimary().getVisualBounds();
         double topRightX = bounds.getMaxX() - WINDOW_WIDTH - EDGE_MARGIN;
         double topRightY = bounds.getMinY() + EDGE_MARGIN;
@@ -177,6 +188,7 @@ public class OverlayWindow extends Application {
         long availableBytes = memory.getAvailable();
         long usedBytes = totalBytes - availableBytes;
 
+        // Convert bytes to binary gibibytes (GiB) for consistent memory readouts.
         double gib = 1024.0 * 1024.0 * 1024.0;
         currentUsedGib = usedBytes / gib;
         currentTotalGib = totalBytes / gib;
