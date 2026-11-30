@@ -34,8 +34,8 @@ Get-ChildItem "lib*.jar"
 
 Create the out folder, compile, and launch the overlay:
 if (-not (Test-Path "out")) { New-Item -ItemType Directory -Path "out" | Out-Null }
-javac --module-path "$JFX" --add-modules javafx.controls -cp "lib/" -d out src\Main.java src\OverlayWindow.java
-java --module-path "$JFX" --add-modules javafx.controls -cp "out;lib/" OverlayWindow
+javac --module-path "$JFX" --add-modules javafx.controls -cp "lib/*" -d out src\Main.java src\OverlayWindow.java
+java --module-path "$JFX" --add-modules javafx.controls -cp "out;lib/*" OverlayWindow
 
 Controls and Behavior
 
